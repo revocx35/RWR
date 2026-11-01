@@ -1,6 +1,7 @@
 """Server settings changeable at runtime from the web UI and from paired phones (with permission)."""
 from __future__ import annotations
 
+import math
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -65,11 +66,11 @@ def apply_update(db: DB, changes: dict[str, Any], from_device: bool = False) -> 
             if not isinstance(v, bool):
                 raise SettingsError(f"{k} must be true/false")
         elif isinstance(default, int):
-            if isinstance(v, bool) or not isinstance(v, (int, float)) or v != int(v):
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v != int(v):
                 raise SettingsError(f"{k} must be a whole number")
             v = int(v)
         elif isinstance(default, float):
-            if isinstance(v, bool) or not isinstance(v, (int, float)):
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
                 raise SettingsError(f"{k} must be a number")
             v = float(v)
         elif isinstance(default, str):
