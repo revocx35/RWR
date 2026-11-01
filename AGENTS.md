@@ -65,6 +65,8 @@ docker compose -p rwrtest up -d --build        # local instance; settings come f
 - Any new code that decodes images from the network must check `frame_size_ok()` first.
 - TestClient buffers whole responses, so tests of the endless live-view MJPEG stream monkeypatch
   `web.LIVE_MAX_S` to a second or two and feed phone frames from a background thread.
+- Server 1.4.1 (2026-11-01): bug-hunt fixes (non-finite `taken_at`/settings -> 400, out-of-range clip timestamps dropped).
+  The Android app is NOT part of it (still 1.6.0). Git tag for a server release: `server-vX.Y.Z`.
 - Published image: `ghcr.io/revocx35/rwr-server:<version>` + `latest`. On release: bump `RWR_VERSION`'s default in
   `docker-compose.yml`, `docker build -t ghcr.io/revocx35/rwr-server:X.Y.Z -t ...:latest .`, check that `/data` is empty
   in the image, `gh auth token | docker login ghcr.io -u revocx35 --password-stdin`, push, `docker logout ghcr.io`.
