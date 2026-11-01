@@ -5,7 +5,7 @@ import numpy as np
 from rwr_server import gaze
 from rwr_server.clips import clip_fps, encode_mp4, resample
 from rwr_server.policy import AlertGate, OwnerTracker
-from rwr_server.stream import ClientSettings
+from rwr_server.stream import ClientSettings, _Clip, clip_window
 
 
 def synthetic_face(head_yaw_deg=0.0, iris_shift=0.0):
@@ -142,3 +142,19 @@ def test_encode_mp4():
     frames = [np.full((120, 161, 3), i * 20, np.uint8) for i in range(10)]
     data = encode_mp4(frames, [i * 200 for i in range(10)])
     assert data[4:8] == b"ftyp" and len(data) > 500
+
+
+def test_clip_window_drops_frames_with_far_away_timestamps():
+    """Frame timestamps come from the phone. One frame stamped far in the future used to end the clip and make
+    the encoder resample billions of frames (memory exhaustion)."""
+    import cv2
+    from rwr_server.clips import Frame
+
+    jpg = cv2.imencode(".jpg", np.zeros((48, 64, 3), np.uint8))[1].tobytes()
+    t = 1_700_000_000_000
+    frames = [Frame(i, t + i * 100, jpg, 0, False) for i in range(5)]
+    frames += [Frame(98, 10**15, jpg, 0, False), Frame(99, 0, jpg, 0, False)]
+    clip = _Clip(alert_ts=t + 200, end_ts=t + 400, frames=frames, onlookers=1)
+    kept = clip_window(clip)
+    assert [f.seq for f in kept] == [0, 1, 2, 3, 4]
+    assert len(resample([f.ts_ms for f in kept], clip_fps([f.ts_ms for f in kept]))) < 100

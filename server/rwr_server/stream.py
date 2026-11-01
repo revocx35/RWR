@@ -123,6 +123,16 @@ def _role(f: FaceResult, min_face_px: int) -> str:
     return "onlooker" if f.looking else "not_looking"
 
 
+def clip_window(clip: _Clip) -> list[Frame]:
+    """The clip's frames in time order, without frames whose (phone-supplied) timestamp lies outside the clip.
+    The output video gets one frame per 1/fps of the span from first to last timestamp, so a single frame
+    stamped hours or years away (clock jump, or a hostile phone) would otherwise make the encoder produce
+    billions of frames and exhaust memory."""
+    lo = clip.alert_ts - (MAX_CLIP_SIDE_S + 2) * 1000
+    hi = clip.end_ts + 2000
+    return sorted((f for f in clip.frames if lo <= f.ts_ms <= hi and frame_size_ok(f.jpeg)), key=lambda f: f.ts_ms)
+
+
 class StreamHub:
     def __init__(self, detector: Detector, events: EventStore, db, threads: int, max_streams: int, tmp_dir: str):
         self.detector = detector
@@ -364,7 +374,7 @@ class StreamHub:
 
     def _encode_and_record(self, device_id: int, clip: _Clip, boxes: dict[int, list[FaceResult]], cs) -> None:
         try:
-            frames = sorted((f for f in clip.frames if frame_size_ok(f.jpeg)), key=lambda f: f.ts_ms)
+            frames = clip_window(clip)
             # Boxes to draw on each frame: the last detection, kept visible between analysed frames.
             drawn, last_boxes, last_box_ts = [], [], -10**12
             for f in frames:
