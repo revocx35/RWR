@@ -228,3 +228,24 @@ def test_stream_debug_messages_only_when_asked(admin, app, client):
             ws.send_bytes(_frame(seq))
             time.sleep(0.09)
         assert json.loads(ws.receive_text())["type"] == "alert"
+
+
+def test_media_upload_rejects_non_finite_taken_at(admin, app, client):
+    """float("nan") parses; it used to reach the NOT NULL insert and end in a 500."""
+    _, token = paired(admin, app, client)
+    for bad in ("nan", "inf", "-inf"):
+        r = client.post("/api/v1/media", headers=auth(token),
+                        files={"file": ("x.jpg", b"\xff\xd8\xff\xe0fakejpeg", "image/jpeg")},
+                        data={"kind": "photo", "taken_at": bad})
+        assert r.status_code in (200, 400), (bad, r.status_code)
+        if r.status_code == 200:   # +inf/-inf are clamped into the allowed window
+            assert bad != "nan"
+    assert all(row["at"] is not None for row in app.state.db.all("SELECT at FROM events"))
+
+
+def test_config_rejects_non_finite_numbers(admin, app, client):
+    """JSON NaN/Infinity used to crash int() in the settings validation (500 instead of 400)."""
+    _, token = paired(admin, app, client)
+    for body in ('{"retention_days": NaN}', '{"retention_days": Infinity}', '{"detector_score": NaN}'):
+        r = client.put("/api/v1/config", headers={**auth(token), "content-type": "application/json"}, content=body)
+        assert r.status_code == 400, (body, r.status_code)

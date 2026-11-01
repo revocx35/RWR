@@ -6,6 +6,7 @@ in a header (never in URLs, so they don't end up in logs) over TLS that the app 
 from __future__ import annotations
 
 import asyncio
+import math
 import time
 
 from fastapi import APIRouter, Request, WebSocket
@@ -184,6 +185,8 @@ async def upload_media(request: Request):
         taken_at = float(form.get("taken_at", time.time() * 1000)) / 1000
         onlookers = int(form.get("onlookers", 1))
     except ValueError:
+        return _err(400, "bad taken_at/onlookers")
+    if not math.isfinite(taken_at):  # "nan" parses as a float and would fail the NOT NULL insert with a 500
         return _err(400, "bad taken_at/onlookers")
     taken_at = min(max(taken_at, time.time() - 7 * 86400), time.time() + 300)
     mode = form.get("mode") if form.get("mode") in ("head", "eye") else None
