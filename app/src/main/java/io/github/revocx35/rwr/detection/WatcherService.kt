@@ -201,12 +201,18 @@ class WatcherService : LifecycleService() {
         stopStream()
         presenter.dismissOverlay()
         analysisExecutor.execute {
-            clip?.let(::finishClip)
-            finder?.close(); finder = null
-            eyeTracker?.close(); eyeTracker = null
+            try {
+                clip?.let(::finishClip)
+                finder?.close(); finder = null
+                eyeTracker?.close(); eyeTracker = null
+            } finally {
+                // Only now: finishClip() above (and alerts still queued before this task) hand work to
+                // mediaExecutor. Shutting it down earlier made that execute() throw RejectedExecutionException
+                // on the analysis thread (crash, and the clip being recorded was lost). Queued work still runs.
+                mediaExecutor.shutdown()
+            }
         }
         analysisExecutor.shutdown()
-        mediaExecutor.shutdown()  // lets a running clip finish
         refreshTile()
         super.onDestroy()
     }
